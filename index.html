@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Карангы жол — интерактивный таймлайн</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0e11; --bg2:#14171d; --panel:#181c23; --ink:#ece9e1; --muted:#888f9a;
+    --line:#272c34; --road:#e8b53a; --road-dim:#6b5722;
+    --sisters:#c8463b; --nurbek:#e0a64b; --adilet:#57a3c6; --truth:#e8b53a;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 500px at 50% -10%, #1b2029 0%, var(--bg) 60%),
+      var(--bg);
+    color:var(--ink); font-family:"Inter",system-ui,sans-serif; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px}
+
+  /* ---- Header ---- */
+  header{padding:46px 0 18px;text-align:center}
+  .kicker{font-family:"Oswald";letter-spacing:.42em;text-transform:uppercase;font-size:12px;color:var(--road);margin:0 0 10px}
+  h1{font-family:"Oswald";font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+     font-size:clamp(34px,7vw,62px);line-height:.96;margin:0;color:var(--ink)}
+  h1 .em{color:var(--road)}
+  .sub{color:var(--muted);max-width:640px;margin:14px auto 0;font-size:15px}
+
+  /* ---- Controls ---- */
+  .controls{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;margin:26px 0 6px;position:sticky;top:0;z-index:20;
+    background:linear-gradient(var(--bg) 70%,rgba(12,14,17,0));padding:14px 0 18px}
+  .tabs{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg2)}
+  .tab{font-family:"Oswald";text-transform:uppercase;letter-spacing:.08em;font-size:13px;font-weight:600;
+    padding:11px 20px;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:.18s}
+  .tab[aria-selected="true"]{background:var(--road);color:#1a1408}
+  .tab:focus-visible{outline:2px solid var(--road);outline-offset:2px}
+  .spoiler{display:inline-flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);
+    border:1px solid var(--line);background:var(--bg2);border-radius:999px;padding:9px 15px;cursor:pointer;transition:.18s}
+  .spoiler[hidden]{display:none}
+  .spoiler .dot{width:10px;height:10px;border-radius:50%;background:#555;transition:.18s}
+  .spoiler[data-on="true"]{color:var(--ink);border-color:var(--road-dim)}
+  .spoiler[data-on="true"] .dot{background:var(--road);box-shadow:0 0 10px var(--road)}
+  .spoiler:focus-visible{outline:2px solid var(--road);outline-offset:2px}
+
+  /* ---- Graph bar ---- */
+  .graph{display:flex;gap:6px;margin:8px 0 30px;padding:14px 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .grp{flex:1;min-width:0;text-align:center}
+  .grp-label{font-family:"Oswald";text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--muted);margin-bottom:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grp-line{position:relative;height:2px;background:repeating-linear-gradient(90deg,var(--road-dim) 0 9px,transparent 9px 16px);margin:0 4px}
+  .dots{display:flex;justify-content:space-around;margin-top:-7px}
+  .gdot{width:13px;height:13px;border-radius:50%;border:2px solid var(--line);background:var(--bg);cursor:pointer;padding:0;transition:.18s}
+  .gdot:hover{border-color:var(--road)}
+  .gdot[data-active="true"]{background:var(--road);border-color:var(--road);box-shadow:0 0 12px var(--road)}
+  .gdot:focus-visible{outline:2px solid var(--road);outline-offset:2px}
+
+  /* ---- Legend ---- */
+  .legend{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;font-size:13px;color:var(--muted);margin:-12px 0 22px}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .swatch{width:12px;height:12px;border-radius:3px}
+
+  /* ---- Timeline ---- */
+  .timeline{position:relative;margin-left:6px}
+  .timeline::before{content:"";position:absolute;left:13px;top:6px;bottom:6px;width:3px;
+    background:repeating-linear-gradient(var(--road) 0 14px,transparent 14px 26px)}
+  .row{position:relative;padding:0 0 16px 46px}
+  .node{position:absolute;left:5px;top:20px;width:20px;height:20px;border-radius:50%;
+    background:var(--bg);border:3px solid var(--road-dim);z-index:2;transition:.2s}
+  .row.open .node{border-color:var(--road);background:var(--road);box-shadow:0 0 16px var(--road)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;transition:.2s}
+  .row.open .card{border-color:var(--road-dim)}
+  .head{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;background:transparent;color:inherit;cursor:pointer;padding:16px 18px}
+  .head:focus-visible{outline:2px solid var(--road);outline-offset:-2px}
+  .when{font-family:"Oswald";text-transform:uppercase;letter-spacing:.05em;font-size:18px;font-weight:600;color:var(--ink)}
+  .term{font-size:11px;color:var(--muted);font-style:italic}
+  .headmeta{flex:1;min-width:0}
+  .chev{color:var(--muted);font-size:20px;transition:.2s;flex:none}
+  .row.open .chev{transform:rotate(90deg);color:var(--road)}
+
+  /* chips (true mode collapsed preview) */
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .chip.s{border-color:rgba(200,70,59,.4);color:#e08a82}
+  .chip.n{border-color:rgba(224,166,75,.4);color:#e6c084}
+  .chip.a{border-color:rgba(87,163,198,.4);color:#9fcfe2}
+
+  /* body */
+  .body{max-height:0;overflow:hidden;transition:max-height .32s ease}
+  .body-inner{padding:2px 18px 20px}
+  .lane{border-left:3px solid var(--line);padding:4px 0 4px 14px;margin:14px 0}
+  .lane.s{border-color:var(--sisters)} .lane.n{border-color:var(--nurbek)} .lane.a{border-color:var(--adilet)}
+  .lane-name{font-family:"Oswald";text-transform:uppercase;letter-spacing:.09em;font-size:12px;margin:0 0 4px}
+  .lane.s .lane-name{color:#e08a82} .lane.n .lane-name{color:#e6c084} .lane.a .lane-name{color:#9fcfe2}
+  .lane p{margin:0;font-size:14.5px;color:#d6d4cc}
+
+  /* audience blocks */
+  .ab{margin:13px 0;padding:13px 15px;border-radius:10px;background:var(--bg2);border:1px solid var(--line)}
+  .ab .ab-name{font-family:"Oswald";text-transform:uppercase;letter-spacing:.09em;font-size:12px;margin:0 0 5px;color:var(--muted)}
+  .ab p{margin:0;font-size:14.5px;color:#d6d4cc}
+  .ab.shows{border-left:3px solid var(--nurbek)}
+  .ab.thinks{border-left:3px solid var(--adilet)}
+  .ab.truth{border-left:3px solid var(--truth);background:linear-gradient(180deg,rgba(232,181,58,.08),rgba(232,181,58,.02))}
+  .ab.truth .ab-name{color:var(--road)}
+  .reveal{margin:6px 0 0}
+  .reveal-btn{font-family:"Oswald";text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600;
+    background:transparent;border:1px dashed var(--road-dim);color:var(--road);border-radius:8px;padding:9px 14px;cursor:pointer;width:100%;transition:.18s}
+  .reveal-btn:hover{background:rgba(232,181,58,.08)}
+  .reveal-btn:focus-visible{outline:2px solid var(--road);outline-offset:2px}
+  .masked{display:none}
+
+  /* finale note */
+  .finale{margin-top:30px;border:1px solid var(--road-dim);border-radius:var(--radius);
+    background:linear-gradient(180deg,rgba(232,181,58,.08),transparent);padding:20px 22px}
+  .finale h3{font-family:"Oswald";text-transform:uppercase;letter-spacing:.08em;margin:0 0 6px;color:var(--road);font-size:16px}
+  .finale p{margin:0;color:#d6d4cc;font-size:15px}
+  footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px}
+
+  @media (max-width:560px){
+    .when{font-size:16px}
+    .grp-label{font-size:9px;letter-spacing:.05em}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">Структурный таймлайн</p>
+    <h1>Карангы <span class="em">жол</span></h1>
+    <p class="sub">Один и тот же сюжет в двух порядках: как всё было на самом деле — и как это видит зритель в зале. Нажимайте на события, чтобы раскрыть подробности.</p>
+  </header>
+
+  <div class="controls">
+    <div class="tabs" role="tablist" aria-label="Режим таймлайна">
+      <button class="tab" id="tab-true" role="tab" aria-selected="true" onclick="setMode('true')">Как было на самом деле</button>
+      <button class="tab" id="tab-aud" role="tab" aria-selected="false" onclick="setMode('aud')">Что видит зритель</button>
+    </div>
+    <button class="spoiler" id="spoilerBtn" data-on="false" hidden onclick="toggleSpoilers()">
+      <span class="dot"></span><span id="spoilerLabel">Показать правду сразу</span>
+    </button>
+  </div>
+
+  <div class="legend" id="legend"></div>
+  <div class="graph" id="graph"></div>
+  <div class="timeline" id="timeline"></div>
+
+  <div class="finale">
+    <h3>Главная перестановка</h3>
+    <p>То, с чего история <b>начинается</b> во времени — события 12-летней давности, — зритель видит в самом <b>конце</b>, флешбеками. На этом разрыве между «как было» и «как показано» и держится весь фильм.</p>
+  </div>
+  <footer>Карангы жол · рабочий инструмент разработки сценария</footer>
+</div>
+
+<script>
+const TRUE_DATA = [
+  { id:"t0", when:"За 12 лет до", era:"−12 лет",
+    s:{t:"Корень мести", d:"Алманбет насилует их мать. Та находит силы рассказать мужу — и не выдерживает позора, кончает с собой. Отец ломается окончательно: теряет рассудок, попадает в психбольницу и умирает там. Сезим (ей около 14) и Айдай (около 7) остаются вдвоём против мира. Старшая берёт младшую под крыло — и заодно растит из неё соучастницу будущей мести."},
+    n:{t:"Вне игры", d:"Нурбек к этой трагедии не имеет никакого отношения — он просто живёт обычную жизнь. В этом и весь ужас будущего: его выберет не судьба, а слепой случай."},
+    a:{t:"Пыльный архив", d:"Дело об изнасиловании тогда замяли или не довели до конца. Этот архив пролежит двенадцать лет — пока до него не доберётся Адилет."} },
+  { id:"t1", when:"Канун: подготовка", era:"Канун",
+    s:{t:"Сёстры готовят ловушку", d:"План отточен: одинаковая одежда, чтобы подменять друг друга и путать свидетелей; выбран корпоратив, где будет Алманбет; роли расписаны. Сезим берёт на себя само убийство, Айдай — алиби."},
+    n:{t:"Случайно становится таксистом", d:"На СТО Нурбека любят: к нему очередь из клиентов, потому что он честный и рукастый. В этот день дети отламывают значок с чьего-то мерседеса в ремонте; Нурбек беззлобно их гонит, но вернуть значок не может — и машинально кладёт в карман (там он и пролежит до роковой ночи). Денег на лечение матери не хватает, и он впервые выгоняет клиентскую машину «на проверку», подвозит случайного человека — и загорается мыслью подработать извозом."},
+    a:{t:"Тишина", d:"Следствия ещё нет — всё спокойно."} },
+  { id:"t2", when:"Ночь 1: корпоратив и ДТП", era:"Ночь 1",
+    s:{t:"Убийство срывается", d:"Сезим уводит Алманбета под предлогом продолжения вечера; Айдай остаётся и изображает сестру, создавая ей алиби. Но Алманбет оказывается сильнее и опытнее, чем рассчитывали: он перехватывает инициативу. Сезим едва вырывается и бежит; он гонится за ней по тёмной дороге; она успевает перебежать на другую сторону."},
+    n:{t:"Случайный наезд", d:"Айдай в его машине играет весёлую подвыпившую пассажирку, флиртует, отвлекает. Ровно в этот момент на дорогу выскакивает убегающий Алманбет — и Нурбек его сбивает. Он выскакивает, трясущимися руками проверяет тело: признаков жизни нет. В панике выхватывает у Айдай телефон (она звонила сестре), сажает её обратно и увозит с места. Передок разбит."},
+    a:{t:"—", d:"Адилета здесь ещё нет."} },
+  { id:"t3", when:"Ночь 1: сразу после", era:"Ночь 1",
+    s:{t:"Сезим добивает жертву", d:"Когда машина уезжает, Сезим возвращается к лежащему Алманбету и понимает: он ещё жив, наезд его не убил. Тогда она доделывает то, ради чего пришла, — душит его собственными руками. Забирает его личные вещи (позже они станут уликой против Нурбека) и растворяется в темноте."},
+    n:{t:"Подбрасывает значок, запирает Айдай", d:"Немного придя в себя, Нурбек совершает первую роковую глупость: возвращается к месту, где уже работают экстренные службы, прикидывается зевакой и роняет из кармана значок мерседеса — наивная попытка увести подозрение на чужую машину. Дома он не знает, что делать с перепуганной свидетельницей, и запирает Айдай в сарае, обещая «во всём разобраться»."},
+    a:{t:"—", d:"Тело ещё даже не передано следствию."} },
+  { id:"t4", when:"Дни 2–4", era:"2–3 недели",
+    s:{t:"Сезим без связи, начеку", d:"Айдай не выходит на связь — Сезим не знает, что та заперта у Нурбека, и тревожится. Пока она затаивается и приглядывает за теми, кто мог что-то увидеть той ночью."},
+    n:{t:"Узнаёт, что жертву задушили", d:"До Нурбека доходит ошеломляющая новость: вскрытие показало удушение, а не смерть от удара. Значит, человек умер не от его наезда — но легче не становится: он по уши в чужом убийстве, а все его действия (бегство, значок, пленница) выглядят как заметание следов. Он тайком чинит разбитую машину у себя на СТО. Владелец-таксист уже названивает и требует авто — это его хлеб. А матери становится хуже."},
+    a:{t:"Приезжает Адилет", d:"Из Бишкека присылают следователя Адилета. Экспертиза однозначна: удушение, а не ДТП. Адилет сразу отказывается верить в удобную версию «случайный наезд» — слишком много в ней не сходится."} },
+  { id:"t5", when:"Неделя 1: первая смерть", era:"2–3 недели",
+    s:{t:"Сезим убирает свидетеля", d:"Тот самый «дурачок», что видел её на дороге, начинает бормотать про «монстра». Сезим не рискует — устраняет его и обставляет всё как несчастный случай. Первый труп в череде."},
+    n:{t:"Сближение с Айдай", d:"Между тюремщиком и пленницей происходит человеческая, тёплая сцена — Айдай умело нащупывает в добром Нурбеке сострадание. Он проникается, начинает ей верить и перестаёт держать её под замком. Тем временем стресс выматывает его, а мать угасает."},
+    a:{t:"Видит, что значок подброшен", d:"Адилет цепляется за деталь: следы краски, осколки фары и высота удара — не от мерседеса. Значит, значок кто-то подбросил, чтобы пустить следствие по ложному пути. А ещё некстати погибает единственный свидетель — совпадение Адилету не нравится."} },
+  { id:"t6", when:"Середина: видеозапись", era:"2–3 недели",
+    s:{t:"Запись угрожает Сезим", d:"Через Айдай Сезим узнаёт страшное: на видеорегистраторе той машины осталась она — перебегающая дорогу девушка. Эту запись нужно уничтожить любой ценой, иначе вся конструкция рухнет."},
+    n:{t:"Понимает, что был не один", d:"Завистливый коллега по СТО находит в клиентской машине регистратор и пытается шантажировать Нурбека. Прокрутив запись, Нурбек видит на ней перебегающую девушку — и его прошибает: на дороге был кто-то ещё, его используют втёмную. В порыве доверия он делится этим открытием с Айдай — не подозревая, кому именно только что всё рассказал."},
+    a:{t:"Двойной след к СТО", d:"Адилет распутывает значок-бумеранг: пробивает, с какого мерседеса его сняли, — и выходит на машину, стоявшую в ремонте на том же СТО. Параллельно по краске и стеклу вычисляет настоящую машину — брендированное такси."} },
+  { id:"t7", when:"Неделя 2: Айдай уходит и возвращается", era:"2–3 недели",
+    s:{t:"Сезим зачищает запись", d:"Получив от Айдай сигнал, Сезим устраняет коллегу-шантажиста вместе с записью — и снова всё выглядит как несчастный случай. Угроза разоблачения снята."},
+    n:{t:"Теряет и снова обретает Айдай", d:"Однажды утром Айдай исчезает. Нурбек раздавлен — он успел привязаться и решает, что она сбежала навсегда. Но через время она возвращается, буднично, «с продуктами», будто ничего не случилось, — и он, обрадованный, теряет последнюю бдительность."},
+    a:{t:"Ложный след — владелец", d:"Настоящее такси выводит Адилета на владельца, и поначалу подозрение падает на него: его машина, его регистратор. Логичный, но ложный след."} },
+  { id:"t8", when:"Недели 2–3: петля затягивается", era:"2–3 недели",
+    s:{t:"Айдай доводит подставу", d:"Под видом «своей» Айдай делает последнее: подкидывает в дом Нурбека личные вещи Алманбета и убеждается, что от записи не осталось следа. Капкан почти захлопнут."},
+    n:{t:"Верит ей до конца", d:"Нурбек окончательно сближается с Айдай и верит каждому её слову. Он не замечает, как вокруг него стягивается кольцо улик, которые она же и подложила."},
+    a:{t:"Всё ведёт к СТО", d:"Владелец такси внезапно гибнет — и подозрение откатывается обратно к мастерской, к механику, который держал его машину: к Нурбеку. Свежий ремонт разбитого передка — почти признание. И тогда же Адилет поднимает архив двенадцатилетней давности."} },
+  { id:"t9", when:"Финал: арест и правда", era:"Финал",
+    s:{t:"Сезим приходит «искать сестру»", d:"Сезим появляется как убитая горем родственница, разыскивающая пропавшую младшую сестру, — идеальное прикрытие, чтобы быть рядом в нужный момент."},
+    n:{t:"Не успевает сбежать", d:"Нурбек, чувствуя, что обложен, подумывает бежать из страны — но не успевает."},
+    a:{t:"Разоблачение флешбеками", d:"Адилет производит арест. Открывают сарай — а там Айдай в цепях (она сама себя заковала, чтобы выглядеть жертвой). И тогда следователь выкладывает всё, что собрал сам: зритель впервые видит флешбеками настоящую ночь и весь план сестёр целиком."} },
+  { id:"t10", when:"Развязка", era:"Финал",
+    s:{t:"Сёстры ускользают", d:"Доказать убийство и подставу нечем — улики уничтожены, «несчастные случаи» молчат. Сёстры выходят почти сухими из воды."},
+    n:{t:"Садится не за то", d:"Нурбек получает срок — за укрывательство, помеху следствию и похищение. Человека он не убивал, но всё остальное сделал своими руками."},
+    a:{t:"Правда без справедливости", d:"Адилет знает всю правду — но закон карает не главных виновных. Горькая победа ума над системой."} },
+];
+
+const AUD_DATA = [
+  { id:"a1", when:"Открытие", term:"завязка", act:"Акт I",
+    shows:"Знакомимся с добрым механиком: больная мать, вечная нехватка денег, любовь клиентов. Дети ломают значок — он суёт его в карман. Он впервые выгоняет чужую машину и подвозит человека. В разговоре мелькает задачка про «вагонетку» — спасти одного или многих, — и Нурбек отмахивается: в жизни так не бывает.",
+    thinks:"Хороший, простой парень, которому тяжело живётся. Сейчас, наверное, будет история про маленького человека.",
+    truth:"Всё показанное — заряженные ружья. Значок выстрелит уликой, такси приведёт к трагедии, а «вагонетка» — прямой анонс выбора, который раздавит героя." },
+  { id:"a2", when:"ДТП", term:"катализатор", act:"Акт I",
+    shows:"Весёлая пассажирка отвлекает Нурбека — глухой удар, на дороге мужчина. Паника: он увозит девушку с собой, возвращается и подбрасывает значок, а дома мы видим её связанной в сарае.",
+    thinks:"Он сбил человека и со страху похитил свидетельницу. Обычный человек в чудовищной ситуации.",
+    truth:"Это не случайная жертва, а сорвавшееся убийство. «Пьяная пассажирка» — подсадная. А пока Нурбек уезжает, настоящая убийца — рядом, в темноте, — добивает раненого." },
+  { id:"a3", when:"Всплывает удушение", term:"поворот", act:"Акт II",
+    shows:"Вместе с Нурбеком мы узнаём заключение экспертизы: жертву задушили.",
+    thinks:"Стоп. Если задушили — значит, он не убивал? Тогда кто? И зачем вся эта паника?",
+    truth:"Задушила старшая сестра — уже после того, как Нурбек в ужасе уехал, считая себя убийцей." },
+  { id:"a4", when:"Странные смерти", term:"развитие", act:"Акт II",
+    shows:"Люди вокруг Нурбека начинают гибнуть: сначала свидетель, потом коллега, который его шантажировал. Каждый раз — кто-то, кто подобрался к тайне.",
+    thinks:"А не сам ли Нурбек их убирает? Тихий ведь, добрый — а вокруг трупы. Может, он не такой уж безобидный?",
+    truth:"Чистит концы старшая сестра, аккуратно обставляя всё несчастными случаями. Но выглядит это так, будто заметает следы именно Нурбек." },
+  { id:"a5", when:"Видеозапись", term:"перелом", act:"Акт II",
+    shows:"На найденном регистраторе — кадр: какая-то девушка перебегает дорогу прямо перед ударом. Нурбек, потрясённый, делится этим со своей пленницей.",
+    thinks:"Был кто-то ещё! Значит, его подставили? Кто эта девушка?",
+    truth:"Девушка на записи — старшая сестра. А «пленница», которой он только что доверился, всё знает с самого начала — и теперь побежит предупредить сестру." },
+  { id:"a6", when:"Девушка уходит и возвращается", term:"развитие", act:"Акт II",
+    shows:"Девушка сбегает; Нурбек убит горем. А потом возвращается — спокойно, «с продуктами», — и между ними окончательно теплеет.",
+    thinks:"Она прониклась к нему, поверила и вернулась, чтобы помочь выбраться.",
+    truth:"Она бегала доложить сестре, что та засветилась на записи. А вернулась — чтобы добить улику и подбросить вещи убитого, изобразив заботу." },
+  { id:"a7", when:"Петля затягивается", term:"перед развязкой", act:"Акт III",
+    shows:"Гибнет владелец машины. Следствие подходит вплотную; в доме находят вещи погибшего, всплывает свежий ремонт. Всё указывает на Нурбека.",
+    thinks:"Его обложили со всех сторон. Неужели прямо на наших глазах посадят невиновного?",
+    truth:"Невиновного — да, в убийстве. Но всё остальное — сокрытие, ремонт, пленница — он действительно сделал сам. Капкан сработал идеально." },
+  { id:"a8", when:"Арест", term:"кульминация", act:"Акт III",
+    shows:"Следователь у дверей. Появляется старшая сестра, разыскивающая «пропавшую». Открывают сарай — там девушка в цепях.",
+    thinks:"Бедная похищенная девочка! А Нурбек, выходит, настоящее чудовище.",
+    truth:"Девушка заковала себя сама, чтобы в последний момент стать «жертвой». Они с сестрой — авторы всего с самого начала." },
+  { id:"a9", when:"Правда", term:"развязка, флешбеки", act:"Акт III",
+    shows:"Следователь по кусочкам восстанавливает всю историю — и мы наконец видим её флешбеками: 12 лет назад, план сестёр, та ночь целиком.",
+    thinks:"Вот оно как. Его не просто подставили — его перемолола чужая, выношенная годами месть.",
+    truth:"Именно это и есть истинная хронология фильма — и зритель собирает её целиком только сейчас, в самом финале." },
+  { id:"a10", when:"Финал", term:"финал", act:"Акт III",
+    shows:"Нурбека уводят. Сёстры остаются на свободе.",
+    thinks:"Правду раскрыли — а справедливости нет. И с этим ощущением выходишь из зала.",
+    truth:"Вагонетка отыграна до конца: пытаясь спасти одного близкого — мать, — добрый человек стал орудием, погубившим и себя, и других." },
+];
+
+let mode = "true";
+let spoilers = false;
+let openId = null;
+
+function esc(s){return s}
+function current(){ return mode==="true" ? TRUE_DATA : AUD_DATA; }
+
+function setMode(m){
+  if(m===mode) return;
+  mode=m; openId=null;
+  document.getElementById("tab-true").setAttribute("aria-selected", m==="true");
+  document.getElementById("tab-aud").setAttribute("aria-selected", m==="aud");
+  const sb=document.getElementById("spoilerBtn");
+  sb.hidden = (m!=="aud");
+  render();
+}
+function toggleSpoilers(){
+  spoilers=!spoilers;
+  const sb=document.getElementById("spoilerBtn");
+  sb.dataset.on=spoilers;
+  document.getElementById("spoilerLabel").textContent = spoilers ? "Скрыть правду" : "Показать правду сразу";
+  render();
+}
+function openItem(id){ openId = (openId===id ? null : id); render(); scrollToRow(id); }
+function scrollToRow(id){
+  const el=document.getElementById("row-"+id);
+  if(el && openId===id){ setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"center"}),60); }
+}
+function revealTruth(id){ const el=document.getElementById("truth-"+id); if(el) el.classList.remove("masked"); }
+
+function renderLegend(){
+  const L=document.getElementById("legend");
+  if(mode==="true"){
+    L.innerHTML =
+      '<span><i class="swatch" style="background:var(--sisters)"></i>Сёстры (месть)</span>'+
+      '<span><i class="swatch" style="background:var(--nurbek)"></i>Нурбек (жертва)</span>'+
+      '<span><i class="swatch" style="background:var(--adilet)"></i>Адилет (следствие)</span>';
+  } else {
+    L.innerHTML =
+      '<span><i class="swatch" style="background:var(--nurbek)"></i>Что показывают</span>'+
+      '<span><i class="swatch" style="background:var(--adilet)"></i>Что думает зритель</span>'+
+      '<span><i class="swatch" style="background:var(--truth)"></i>Что на самом деле</span>';
+  }
+}
+
+function renderGraph(){
+  const data=current();
+  const keyOf = (it)=> mode==="true" ? it.era : it.act;
+  const order=[]; const groups={};
+  data.forEach((it,i)=>{ const k=keyOf(it); if(!groups[k]){groups[k]=[];order.push(k);} groups[k].push(i); });
+  let html="";
+  order.forEach(k=>{
+    let dots="";
+    groups[k].forEach(i=>{
+      const it=data[i];
+      dots += '<button class="gdot" data-active="'+(openId===it.id)+'" title="'+it.when+'" aria-label="'+it.when+'" onclick="openItem(\''+it.id+'\')"></button>';
+    });
+    html += '<div class="grp"><div class="grp-label">'+k+'</div><div class="grp-line"></div><div class="dots">'+dots+'</div></div>';
+  });
+  document.getElementById("graph").innerHTML=html;
+}
+
+function renderTimeline(){
+  const data=current();
+  let html="";
+  data.forEach(it=>{
+    const isOpen = openId===it.id;
+    let inner="";
+    if(mode==="true"){
+      inner =
+        lane("s","Сёстры", it.s.d)+
+        lane("n","Нурбек", it.n.d)+
+        lane("a","Адилет", it.a.d);
+    } else {
+      const truthMasked = !spoilers;
+      inner =
+        ablock("shows","Что показывают зрителю", it.shows)+
+        ablock("thinks","Что зритель думает", it.thinks)+
+        (truthMasked
+          ? '<div class="reveal"><button class="reveal-btn" onclick="revealTruth(\''+it.id+'\')">Показать, что на самом деле</button>'+
+            '<div id="truth-'+it.id+'" class="masked">'+ablock("truth","Что на самом деле", it.truth)+'</div></div>'
+          : ablock("truth","Что на самом деле", it.truth));
+    }
+    let preview="";
+    if(mode==="true"){
+      preview = '<div class="chips"><span class="chip s">'+it.s.t+'</span><span class="chip n">'+it.n.t+'</span><span class="chip a">'+it.a.t+'</span></div>';
+    } else {
+      preview = '<div class="chips"><span class="chip">'+it.act+'</span></div>';
+    }
+    html +=
+      '<div class="row '+(isOpen?"open":"")+'" id="row-'+it.id+'">'+
+        '<span class="node"></span>'+
+        '<div class="card">'+
+          '<button class="head" aria-expanded="'+isOpen+'" onclick="openItem(\''+it.id+'\')">'+
+            '<span class="headmeta"><span class="when">'+it.when+'</span>'+
+              (it.term?' <span class="term">('+it.term+')</span>':'')+
+              preview+
+            '</span>'+
+            '<span class="chev">&#8250;</span>'+
+          '</button>'+
+          '<div class="body" style="max-height:'+(isOpen?"2000px":"0")+'"><div class="body-inner">'+inner+'</div></div>'+
+        '</div>'+
+      '</div>';
+  });
+  document.getElementById("timeline").innerHTML=html;
+}
+function lane(cls,name,text){
+  return '<div class="lane '+cls+'"><p class="lane-name">'+name+'</p><p>'+text+'</p></div>';
+}
+function ablock(cls,name,text){
+  return '<div class="ab '+cls+'"><p class="ab-name">'+name+'</p><p>'+text+'</p></div>';
+}
+
+function render(){ renderLegend(); renderGraph(); renderTimeline(); }
+render();
+</script>
+</body>
+</html>
